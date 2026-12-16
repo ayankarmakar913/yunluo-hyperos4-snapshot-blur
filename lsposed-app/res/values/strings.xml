@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Yunluo Snapshot Blur</string>
+    <string name="xposed_description">Enables static snapshot blur in HyperOS 4 Control Center &amp; Notification Shade by suppressing live Bionics/RenderEngine blur layers.</string>
+</resources>

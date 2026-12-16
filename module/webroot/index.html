@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QS Snapshot Blur (yunluo · HyperOS 4)</title>
+<style>
+  :root {
+    --bg: #0c0f14;
+    --card: #151922;
+    --surface: #1b212d;
+    --border: #262e3d;
+    --text: #eef2f8;
+    --muted: #8f9bb0;
+    --blue: #3b82f6;
+    --blue-soft: rgba(59, 130, 246, 0.14);
+    --green: #22c55e;
+    --green-soft: rgba(34, 197, 94, 0.14);
+    --yellow: #f59e0b;
+    --yellow-soft: rgba(245, 158, 11, 0.15);
+    --danger: #ef4444;
+    --danger-soft: rgba(239, 68, 68, 0.14);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0 auto; max-width: 760px; padding: 14px;
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, sans-serif;
+    line-height: 1.45;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 14px 16px; margin-bottom: 12px;
+  }
+  .header {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    margin-bottom: 12px;
+  }
+  h1 { margin: 0 0 2px; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+  h2 {
+    margin: 0 0 10px; font-size: 12px; font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .sub { color: var(--muted); font-size: 12px; margin: 0; }
+  .pill {
+    flex-shrink: 0; padding: 4px 10px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+    border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+  }
+  .pill.snapshot { background: var(--green-soft); border-color: rgba(34,197,94,0.38); color: #4ade80; }
+  .pill.live { background: var(--blue-soft); border-color: rgba(59,130,246,0.40); color: #60a5fa; }
+  .pill.pending { background: var(--yellow-soft); border-color: rgba(245,158,11,0.42); color: #fbbf24; }
+
+  .alert {
+    display: none; margin-bottom: 10px; padding: 10px 12px; border-radius: 12px;
+    background: var(--danger-soft); border: 1px solid rgba(239,68,68,0.4);
+    color: #fca5a5; font-size: 12px; font-weight: 500;
+  }
+  .alert.warn-level {
+    background: var(--yellow-soft); border-color: rgba(245,158,11,0.4); color: #fde68a;
+  }
+  .alert.show { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .alert-btn {
+    width: auto; min-height: 32px; padding: 5px 11px; font-size: 12px;
+    border-radius: 9px; background: var(--yellow); border-color: var(--yellow); color: #111827;
+  }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 12px;
+  }
+  .stat.wide { grid-column: 1 / -1; }
+  .stat .k {
+    color: var(--muted); font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 4px;
+  }
+  .stat .v { font-weight: 700; font-size: 14px; word-break: break-word; display: block; }
+  .stat .hint { color: var(--muted); font-size: 11px; margin-top: 2px; display: block; }
+  .v.snapshot, .v.ok { color: #4ade80; }
+  .v.live { color: #60a5fa; }
+  .v.warn { color: #fbbf24; }
+  .v.bad { color: #f87171; }
+
+  .dot-row { display: inline-flex; align-items: center; gap: 7px; }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0;
+  }
+  .dot.ok { background: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+  .dot.warn { background: var(--yellow); box-shadow: 0 0 0 3px var(--yellow-soft); }
+  .dot.bad { background: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
+
+  .lsp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .lsp-btns { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+  .lsp-btns .mini-btn { min-height: 32px; background: #10141c; }
+
+  .prop-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+  .prop-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 8px; border-radius: 8px;
+    background: #10141c; border: 1px solid var(--border);
+    font-size: 11.5px; font-family: ui-monospace, monospace;
+  }
+  .prop-chip .pk { color: var(--muted); }
+  .prop-chip .pv { color: var(--text); font-weight: 700; }
+
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .btns .full { grid-column: 1 / -1; }
+  button {
+    width: 100%; min-height: 45px; padding: 10px 12px;
+    border: 1px solid var(--border); border-radius: 12px;
+    background: var(--surface); color: var(--text);
+    font-size: 13.5px; font-weight: 600; cursor: pointer;
+    transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  button:active:not(:disabled) { transform: scale(0.985); }
+  button.snap-on-btn { background: var(--green); border-color: var(--green); color: #052e16; }
+  button.live-btn { background: var(--blue); border-color: var(--blue); color: #fff; }
+  button.warn-btn { background: var(--yellow); border-color: var(--yellow); color: #111827; }
+  button.primary-subtle { background: rgba(59, 130, 246, 0.18); border-color: rgba(59, 130, 246, 0.45); color: #93c5fd; }
+  button:disabled {
+    opacity: 0.42; cursor: not-allowed;
+    background: #161a23; border-color: #222836; color: #6c768a;
+  }
+  .note {
+    margin: 9px 0 0; color: var(--muted); font-size: 11.5px;
+  }
+
+  .tune-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 10px;
+  }
+  .dirty-badge {
+    display: none; padding: 2px 8px; border-radius: 999px;
+    background: var(--yellow-soft); border: 1px solid rgba(245,158,11,0.38);
+    color: #fbbf24; font-size: 11px; font-weight: 700;
+  }
+  .dirty-badge.show { display: inline-block; }
+
+  .ctrl-group {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 11px 12px; margin-bottom: 10px;
+  }
+  .ctrl-top {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    margin-bottom: 7px;
+  }
+  .ctrl-label { font-size: 13px; font-weight: 600; }
+  .ctrl-val { font-size: 12.5px; font-weight: 700; color: #93c5fd; font-family: ui-monospace, monospace; }
+  .ctrl-desc { font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+  .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .seg.three { grid-template-columns: repeat(3, 1fr); }
+  .seg.two { grid-template-columns: repeat(2, 1fr); }
+  .seg button {
+    min-height: 36px; padding: 6px 8px; border-radius: 9px;
+    font-size: 12px; font-weight: 600; background: #10141c;
+  }
+  .seg button.selected {
+    background: var(--blue-soft); border-color: var(--blue); color: #93c5fd;
+  }
+
+  input[type="range"] {
+    width: 100%; accent-color: var(--blue); cursor: pointer; margin: 4px 0 6px;
+  }
+
+  .status-refresh { margin-top: 10px; }
+  .status-refresh button { min-height: 38px; font-size: 13px; }
+  .tune-actions { display: grid; grid-template-columns: 1fr; gap: 9px; margin-top: 4px; }
+  .tune-actions .third { min-height: 38px; font-size: 12.5px; }
+
+  .out-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 8px;
+  }
+  .out-actions { display: inline-flex; align-items: center; gap: 8px; }
+  .mini-btn {
+    width: auto; min-height: 30px; padding: 4px 10px; border-radius: 9px;
+    font-size: 11.5px; font-weight: 600;
+  }
+  .out-title { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .saved-badge {
+    display: none; padding: 3px 9px; border-radius: 999px;
+    background: var(--green-soft); border: 1px solid rgba(34,197,94,0.35);
+    color: #4ade80; font-size: 11px; font-weight: 600;
+  }
+  .saved-badge.show { display: inline-block; }
+  pre {
+    margin: 0; padding: 10px 12px; background: #090b10; border: 1px solid var(--border);
+    border-radius: 10px; font-size: 11.5px; color: #cfd7e6;
+    white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div>
+        <h1>QS Snapshot Blur Controller</h1>
+        <p class="sub" id="deviceSub">Redmi Pad (yunluo) · HyperOS 4 (Android 17)</p>
+      </div>
+      <span id="modePill" class="pill">LOADING</span>
+    </div>
+
+    <div id="healthAlert" class="alert">
+      <span id="healthAlertText"></span>
+      <div class="lsp-btns">
+        <button id="quickInstallBtn" class="alert-btn" style="display:none" onclick="runCmd('install-apk')">Install Hook APK</button>
+        <button id="quickLspBtn" class="alert-btn" style="display:none" onclick="runCmd('open-lsposed')">Open LSPosed</button>
+        <button id="quickRestartBtn" class="alert-btn" style="display:none" onclick="runCmd('apply')">Restart SystemUI</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="stat">
+        <span class="k">QS Blur Result</span>
+        <span id="modeVal" class="v">Loading...</span>
+        <span id="modeHint" class="hint">Checking ShadeBlurController state...</span>
+      </div>
+      <div class="stat">
+        <span class="k">SystemUI Sync</span>
+        <span class="v"><span class="dot-row"><span id="syncDot" class="dot"></span><span id="syncVal">-</span></span></span>
+        <span id="syncHint" class="hint">PID &amp; active property check</span>
+      </div>
+      <div class="stat wide">
+        <span class="k">HyperOS Display Setting · Advanced Textures</span>
+        <span id="advTexVal" class="v">Checking...</span>
+        <span id="advTexHint" class="hint">Auto policy enforces Snapshot Blur only when Advanced Textures is OFF (0)</span>
+      </div>
+      <div class="stat wide">
+        <span class="k">LSPosed Hook &amp; Plugin Guard</span>
+        <span class="v"><span class="dot-row"><span id="lspDot" class="dot"></span><span id="lspVal">Checking hook...</span></span></span>
+        <span id="lspHint" class="hint">Requires Zygisk + LSPosed (Scope: com.android.systemui) · No metamodule needed</span>
+      </div>
+      <div class="stat wide">
+        <span class="k">Live System Properties</span>
+        <div id="propList" class="prop-list"><span class="prop-chip"><span class="pk">waiting...</span></span></div>
+      </div>
+    </div>
+    <div class="status-refresh">
+      <button id="refreshBtn" type="button" onclick="runCmd('status')">Refresh Status</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Blur Policy Mode</h2>
+    <div class="seg three" id="policySeg">
+      <button type="button" data-policy="auto" onclick="runCmd('auto')">Auto (Adv. Textures)</button>
+      <button type="button" data-policy="1" onclick="runCmd('on')">Always Snapshot</button>
+      <button type="button" data-policy="0" onclick="runCmd('off')">Off (Stock Live)</button>
+    </div>
+    <p class="note"><strong>Auto</strong> uses static Snapshot Blur in QS when <em>Display -&gt; Advanced textures</em> is OFF, and runs completely dormant when Advanced textures is ON.</p>
+  </div>
+
+  <div class="card">
+    <div class="tune-head">
+      <h2 style="margin:0">Snapshot Capture Tuning</h2>
+      <span id="dirtyBadge" class="dirty-badge">Unsaved Changes</span>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-top">
+        <span class="ctrl-label">Snapshot Blur Engine</span>
+        <span id="engineVal" class="ctrl-val">RenderEffect</span>
+      </div>
+      <div class="seg two" id="engineSeg">
+        <button type="button" data-engine="render_effect" onclick="selectEngine('render_effect')">RenderEffect (Recommended)</button>
+        <button type="button" data-engine="sf" onclick="selectEngine('sf')">SF Capture (Ultra-Low GPU)</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-top">
+        <span class="ctrl-label">QS Cards &amp; Sliders</span>
+        <span id="qsLiveVal" class="ctrl-val">Static Classic (0)</span>
+      </div>
+      <div class="seg two" id="qsLiveSeg">
+        <button type="button" data-qslive="0" onclick="selectQsLive(0)">Static Classic (Lowest GPU)</button>
+        <button type="button" data-qslive="1" onclick="selectQsLive(1)">Keep Live Card Blur</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-top">
+        <span class="ctrl-label">Downscale Factor</span>
+        <span id="scaleVal" class="ctrl-val">1× (1/1 res)</span>
+      </div>
+      <div class="seg" id="scaleSeg">
+        <button type="button" data-scale="1" onclick="selectScale(1)">1× Crisp</button>
+        <button type="button" data-scale="2" onclick="selectScale(2)">2× Balanced</button>
+        <button type="button" data-scale="4" onclick="selectScale(4)">4× Light</button>
+        <button type="button" data-scale="8" onclick="selectScale(8)">8× Ultra</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-top">
+        <span class="ctrl-label">Static Blur Radius</span>
+        <span id="ratioVal" class="ctrl-val">60 px</span>
+      </div>
+      <input id="ratioSlider" type="range" min="0" max="300" step="5" value="60" oninput="onRatioInput(this.value)">
+      <div class="seg three" id="ratioPresets">
+        <button type="button" data-ratio="40" onclick="onRatioInput(40)">Light (40)</button>
+        <button type="button" data-ratio="60" onclick="onRatioInput(60)">Medium (60)</button>
+        <button type="button" data-ratio="120" onclick="onRatioInput(120)">Heavy (120)</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-top">
+        <span class="ctrl-label">Capture Threading</span>
+        <span id="bgVal" class="ctrl-val">Stock (false)</span>
+      </div>
+      <div class="seg two" id="bgSeg">
+        <button type="button" data-bg="0" onclick="selectBg(0)">Stock Sync (false)</button>
+        <button type="button" data-bg="1" onclick="selectBg(1)">Bg Coroutine (true)</button>
+      </div>
+    </div>
+
+    <div class="tune-actions">
+      <button id="applyTuneBtn" class="live-btn" onclick="applyTuning(true)">Save &amp; Apply (Restarts SystemUI)</button>
+      <button id="resetTuneBtn" class="third" onclick="runCmd('reset')">Reset Defaults</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="out-head">
+      <span class="out-title">Activity Log</span>
+      <div class="out-actions">
+        <span id="savedBadge" class="saved-badge"></span>
+        <button id="diagBtn" class="mini-btn" onclick="runCmd('diag')">Save Diagnostics</button>
+      </div>
+    </div>
+    <pre id="out">Checking module status...</pre>
+  </div>
+
+<script>
+const WRAPPER = '/data/adb/yunluo-snapshot-blur';
+const FALLBACK = '/data/adb/modules/yunluo_hyperos4_snapshot_blur/action.sh';
+
+let busy = false;
+let activeCmdToken = 0;
+let savedState = { policy: 'auto', advTex: null, enabled: null, scale: 1, ratio: 60, bg: 0, engine: 'render_effect', qsLive: 0 };
+let draftState = { scale: 1, ratio: 60, bg: 0, engine: 'render_effect', qsLive: 0 };
+let draftInitialized = false;
+
+function getBridge() {
+  if (typeof ksu !== 'undefined' && ksu && typeof ksu.exec === 'function') return { name: 'ksu', api: ksu };
+  if (typeof apatch !== 'undefined' && apatch && typeof apatch.exec === 'function') return { name: 'apatch', api: apatch };
+  if (typeof kernelsu !== 'undefined' && kernelsu && typeof kernelsu.exec === 'function') return { name: 'kernelsu', api: kernelsu };
+  return null;
+}
+
+async function waitForBridge(maxMs = 2000) {
+  const deadline = Date.now() + maxMs;
+  while (Date.now() < deadline) {
+    const b = getBridge();
+    if (b) return b;
+    await new Promise((r) => setTimeout(r, 40));
+  }
+  return getBridge();
+}
+
+function runShell(cmd, timeoutMs = 15000) {
+  return new Promise((resolve) => {
+    const found = getBridge();
+    if (!found) {
+      resolve({ code: -1, stdout: '', stderr: 'WebUI bridge not found. Open from KernelSU / APatch / MMRL / KsuWebUI.' });
+      return;
+    }
+    const bridge = found.api;
+    const cb = `_cb_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+    let settled = false;
+    const timer = setTimeout(() => {
+      finish({ code: -1, stdout: '', stderr: `Command timed out after ${Math.round(timeoutMs / 1000)}s`, timedOut: true });
+    }, timeoutMs);
+
+    const finish = (res) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { delete window[cb]; } catch (_) { window[cb] = undefined; }
+      resolve(res);
+    };
+
+    const normalizeReturn = (ret) => {
+      if (ret === undefined || ret === null) return false;
+      if (typeof ret.then === 'function') {
+        ret.then((v) => {
+          if (v && typeof v === 'object') {
+            finish({
+              code: Number(v.errno ?? v.code ?? 0),
+              stdout: String(v.stdout ?? ''),
+              stderr: String(v.stderr ?? '')
+            });
+          } else {
+            finish({ code: 0, stdout: String(v ?? ''), stderr: '' });
+          }
+        }, (e) => {
+          finish({ code: -1, stdout: '', stderr: String(e) });
+        });
+        return true;
+      }
+      if (typeof ret === 'string') {
+        finish({ code: 0, stdout: ret, stderr: '' });
+        return true;
+      }
+      if (typeof ret === 'object') {
+        finish({
+          code: Number(ret.errno ?? ret.code ?? 0),
+          stdout: String(ret.stdout ?? ''),
+          stderr: String(ret.stderr ?? '')
+        });
+        return true;
+      }
+      return false;
+    };
+
+    window[cb] = (code, stdout, stderr) => {
+      finish({ code: Number(code), stdout: stdout || '', stderr: stderr || '' });
+    };
+
+    try {
+      const ret = bridge.exec(cmd, '{}', cb);
+      normalizeReturn(ret);
+    } catch (e1) {
+      try {
+        const ret2 = bridge.exec(cmd);
+        if (!normalizeReturn(ret2)) {
+          finish({ code: -1, stdout: '', stderr: String(e1) });
+        }
+      } catch (e2) {
+        finish({ code: -1, stdout: '', stderr: String(e2 || e1) });
+      }
+    }
+  });
+}
+
+function setBusy(state) {
+  busy = state;
+  for (const el of document.querySelectorAll('button, input')) {
+    el.disabled = state;
+  }
+}
+
+function updateDirtyBadge() {
+  const dirty = draftInitialized && (
+    draftState.scale !== savedState.scale ||
+    draftState.ratio !== savedState.ratio ||
+    draftState.bg !== savedState.bg ||
+    draftState.engine !== savedState.engine ||
+    draftState.qsLive !== savedState.qsLive
+  );
+  document.getElementById('dirtyBadge').classList.toggle('show', dirty);
+}
+
+function renderControls() {
+  for (const btn of document.querySelectorAll('#engineSeg button')) {
+    btn.classList.toggle('selected', btn.dataset.engine === draftState.engine);
+  }
+  document.getElementById('engineVal').textContent =
+    draftState.engine === 'sf' ? 'SF Capture (sf)' : 'RenderEffect';
+
+  for (const btn of document.querySelectorAll('#qsLiveSeg button')) {
+    btn.classList.toggle('selected', Number(btn.dataset.qslive) === draftState.qsLive);
+  }
+  document.getElementById('qsLiveVal').textContent =
+    draftState.qsLive === 1 ? 'Live Cards (1)' : 'Static Classic (0)';
+
+  for (const btn of document.querySelectorAll('#scaleSeg button')) {
+    btn.classList.toggle('selected', Number(btn.dataset.scale) === draftState.scale);
+  }
+  document.getElementById('scaleVal').textContent = `${draftState.scale}× (1/${draftState.scale} res)`;
+
+  const slider = document.getElementById('ratioSlider');
+  slider.value = String(draftState.ratio);
+  const eff = draftState.engine === 'sf'
+    ? Math.round(draftState.ratio / Math.max(1, draftState.scale))
+    : draftState.ratio;
+  document.getElementById('ratioVal').textContent = draftState.ratio === 0
+    ? '0 (no blur)'
+    : (draftState.engine === 'sf' ? `${draftState.ratio} (eff. ${eff})` : `${draftState.ratio} px`);
+  for (const btn of document.querySelectorAll('#ratioPresets button')) {
+    btn.classList.toggle('selected', Number(btn.dataset.ratio) === draftState.ratio);
+  }
+
+  for (const btn of document.querySelectorAll('#bgSeg button')) {
+    btn.classList.toggle('selected', Number(btn.dataset.bg) === draftState.bg);
+  }
+  document.getElementById('bgVal').textContent = draftState.bg === 1 ? 'Bg Thread (true)' : 'Stock (false)';
+  updateDirtyBadge();
+}
+
+function selectEngine(val) {
+  draftState.engine = val === 'sf' ? 'sf' : 'render_effect';
+  draftInitialized = true;
+  renderControls();
+}
+
+function selectQsLive(val) {
+  draftState.qsLive = Number(val) ? 1 : 0;
+  draftInitialized = true;
+  renderControls();
+}
+
+function selectScale(val) {
+  draftState.scale = Number(val);
+  draftInitialized = true;
+  renderControls();
+}
+
+function onRatioInput(val) {
+  draftState.ratio = Math.max(0, Math.min(300, Number(val) || 0));
+  draftInitialized = true;
+  renderControls();
+}
+
+function selectBg(val) {
+  draftState.bg = Number(val) ? 1 : 0;
+  draftInitialized = true;
+  renderControls();
+}
+
+function renderPropChips(props) {
+  const host = document.getElementById('propList');
+  host.replaceChildren();
+  for (const [k, v] of props) {
+    const chip = document.createElement('span');
+    chip.className = 'prop-chip';
+    const ks = document.createElement('span');
+    ks.className = 'pk';
+    ks.textContent = k + '=';
+    const vs = document.createElement('span');
+    vs.className = 'pv';
+    vs.textContent = v;
+    chip.appendChild(ks);
+    chip.appendChild(vs);
+    host.appendChild(chip);
+  }
+}
+
+function parseStatus(txt) {
+  const getVal = (re) => {
+    const m = txt.match(re);
+    return m ? m[1].trim() : '-';
+  };
+
+  const mode = getVal(/^mode:\s*(.+)$/m);
+  const policyRaw = getVal(/^policy:\s*(.+)$/m);
+  const advTexRaw = getVal(/^adv_textures:\s*(.+)$/m);
+  const enabledRaw = getVal(/^enabled:\s*(.+)$/m);
+  const scaleRaw = getVal(/^scale:\s*(.+)$/m);
+  const ratioRaw = getVal(/^ratio:\s*(.+)$/m);
+  const bgRaw = getVal(/^capture_in_bg:\s*(.+)$/m);
+  const engineRaw = getVal(/^engine:\s*(.+)$/m);
+  const qsLiveRaw = getVal(/^qs_live:\s*(.+)$/m);
+  const pPolicy = getVal(/^prop_policy:\s*(.+)$/m);
+  const pBlur = getVal(/^prop_blur:\s*(.+)$/m);
+  const pScale = getVal(/^prop_scale:\s*(.+)$/m);
+  const pRatio = getVal(/^prop_ratio:\s*(.+)$/m);
+  const pBg = getVal(/^prop_capture_in_bg:\s*(.+)$/m);
+  const pEngine = getVal(/^prop_engine:\s*(.+)$/m);
+  const pQsLive = getVal(/^prop_qs_live:\s*(.+)$/m);
+  const lspPresent = getVal(/^lsposed_present:\s*(.+)$/m);
+  const apkInstalled = getVal(/^apk_installed:\s*(.+)$/m);
+  const apkVc = getVal(/^apk_version_code:\s*(.+)$/m);
+  const hookActive = getVal(/^hook_active:\s*(.+)$/m);
+  const hookMode = getVal(/^hook_mode:\s*(.+)$/m);
+  const hookPlugin = getVal(/^hook_plugin_loaded:\s*(.+)$/m);
+  const sysuiPid = getVal(/^sysui_pid:\s*(.+)$/m);
+  const syncState = getVal(/^sync_state:\s*(.+)$/m);
+  const dev = getVal(/^device:\s*(.+)$/m);
+  const hyperos = getVal(/^hyperos:\s*(.+)$/m);
+
+  if (dev !== '-' || hyperos !== '-') {
+    document.getElementById('deviceSub').textContent =
+      `Device: ${dev} · ${hyperos !== '-' ? hyperos : 'HyperOS 4'} (Android 17)`;
+  }
+
+  if (policyRaw === 'auto' || policyRaw === '1' || policyRaw === '0') {
+    savedState.policy = policyRaw;
+  }
+  if (advTexRaw === '1' || advTexRaw === '0') {
+    savedState.advTex = Number(advTexRaw);
+  }
+  if (enabledRaw === '1' || enabledRaw === '0') {
+    savedState.enabled = Number(enabledRaw);
+  }
+  if (/^\d+$/.test(scaleRaw)) savedState.scale = Number(scaleRaw);
+  if (/^\d+$/.test(ratioRaw)) savedState.ratio = Number(ratioRaw);
+  if (/^(0|1)$/.test(bgRaw)) savedState.bg = Number(bgRaw);
+  if (engineRaw === 'sf' || engineRaw === 'render_effect') savedState.engine = engineRaw;
+  if (/^(0|1)$/.test(qsLiveRaw)) savedState.qsLive = Number(qsLiveRaw);
+
+  for (const btn of document.querySelectorAll('#policySeg button')) {
+    btn.classList.toggle('selected', btn.dataset.policy === savedState.policy);
+  }
+
+  if (!draftInitialized || savedState.enabled !== null) {
+    draftState = {
+      scale: savedState.scale,
+      ratio: savedState.ratio,
+      bg: savedState.bg,
+      engine: savedState.engine,
+      qsLive: savedState.qsLive
+    };
+    draftInitialized = true;
+    renderControls();
+  }
+
+  const advEl = document.getElementById('advTexVal');
+  const advHint = document.getElementById('advTexHint');
+  advEl.className = 'v';
+  if (advTexRaw === '1') {
+    advEl.textContent = 'ON (background_blur_enable=1)';
+    advEl.classList.add('live');
+    advHint.textContent = savedState.policy === 'auto'
+      ? 'Auto policy: Advanced Textures is ON -> NO restrictions in Quick Settings'
+      : (savedState.policy === '1'
+        ? 'Override active: Forced Snapshot Blur even though Advanced Textures is ON'
+        : 'Policy OFF: No restrictions active');
+  } else if (advTexRaw === '0') {
+    advEl.textContent = 'OFF (background_blur_enable=0)';
+    advEl.classList.add('snapshot');
+    advHint.textContent = savedState.policy === 'auto'
+      ? 'Auto policy: Advanced Textures is OFF -> Static Snapshot Blur active in QS'
+      : (savedState.policy === '1'
+        ? 'Always Snapshot Blur policy active'
+        : 'Policy OFF: Stock QS live blur unrestricted');
+  } else {
+    advEl.textContent = 'Unknown';
+  }
+
+  const modeEl = document.getElementById('modeVal');
+  const modeHint = document.getElementById('modeHint');
+  const pill = document.getElementById('modePill');
+
+  modeEl.className = 'v';
+  pill.className = 'pill';
+
+  if (mode === 'SNAPSHOT') {
+    modeEl.textContent = 'Snapshot Blur (Static)';
+    modeEl.classList.add('snapshot');
+    modeHint.textContent = savedState.engine === 'sf'
+      ? 'SF capture static backdrop · live Bionics blur guarded'
+      : 'RenderEffect static backdrop · live Bionics blur guarded';
+    pill.textContent = syncState === 'pending_restart'
+      ? 'PENDING RESTART'
+      : (savedState.policy === 'auto' ? 'AUTO · SNAPSHOT' : 'FORCED SNAPSHOT');
+    pill.classList.add(syncState === 'pending_restart' ? 'pending' : 'snapshot');
+  } else if (mode === 'LIVE') {
+    modeEl.textContent = 'Unrestricted (Live Blur)';
+    modeEl.classList.add('live');
+    modeHint.textContent = savedState.policy === 'auto'
+      ? 'Advanced Textures ON — stock live blur & Bionics unrestricted'
+      : 'Guard disabled — stock HyperOS live blur active';
+    pill.textContent = syncState === 'pending_restart'
+      ? 'PENDING RESTART'
+      : (savedState.policy === 'auto' ? 'AUTO · UNRESTRICTED' : 'LIVE BLUR');
+    pill.classList.add(syncState === 'pending_restart' ? 'pending' : 'live');
+  }
+
+  const syncDot = document.getElementById('syncDot');
+  const syncVal = document.getElementById('syncVal');
+  const syncHint = document.getElementById('syncHint');
+  const lspDot = document.getElementById('lspDot');
+  const lspVal = document.getElementById('lspVal');
+  const lspHint = document.getElementById('lspHint');
+  const alertEl = document.getElementById('healthAlert');
+  const alertTxt = document.getElementById('healthAlertText');
+  const quickInstallBtn = document.getElementById('quickInstallBtn');
+  const quickLspBtn = document.getElementById('quickLspBtn');
+  const quickRestartBtn = document.getElementById('quickRestartBtn');
+
+  quickInstallBtn.style.display = 'none';
+  quickLspBtn.style.display = 'none';
+  quickRestartBtn.style.display = 'none';
+  alertEl.className = 'alert';
+
+  if (hookMode === 'dormant' || (savedState.enabled === 0 && hookActive !== '1' && apkInstalled === '1' && lspPresent === '1')) {
+    lspDot.className = 'dot ok';
+    lspVal.className = 'v ok';
+    lspVal.textContent = `Dormant · Zero-Touch Live Mode (APK vc ${apkVc})`;
+    lspHint.textContent = savedState.policy === 'auto'
+      ? 'Zero UI/blur hooks installed · Display observer armed for auto-switch'
+      : 'Policy OFF · Zero UI/blur hooks installed';
+  } else if (hookActive === '1') {
+    lspDot.className = 'dot ok';
+    lspVal.className = 'v ok';
+    lspVal.textContent = hookPlugin === 'true'
+      ? `Active in SystemUI + MIUISystemUIPlugin (APK vc ${apkVc})`
+      : `Active in SystemUI (APK vc ${apkVc})`;
+    lspHint.textContent = hookPlugin === 'true'
+      ? 'ShadeBlendBlur & ControlCenter plugin blur suppressed'
+      : 'Expand Control Center once so MIUISystemUIPlugin hooks attach';
+  } else if (apkInstalled === '1' && lspPresent === '1') {
+    lspDot.className = 'dot warn';
+    lspVal.className = 'v warn';
+    lspVal.textContent = `APK Installed (vc ${apkVc}) · Hook Pending`;
+    lspHint.textContent = 'Enable "Yunluo Snapshot Blur" in LSPosed (Scope: com.android.systemui) & restart SystemUI';
+  } else if (lspPresent !== '1') {
+    lspDot.className = 'dot bad';
+    lspVal.className = 'v bad';
+    lspVal.textContent = 'LSPosed Not Detected';
+    lspHint.textContent = 'Requires Zygisk + LSPosed (Scope: com.android.systemui) · No metamodule needed';
+  } else {
+    lspDot.className = 'dot bad';
+    lspVal.className = 'v bad';
+    lspVal.textContent = 'Hook APK Not Installed';
+    lspHint.textContent = 'Tap "Install / Repair APK", enable in LSPosed, and restart SystemUI';
+  }
+
+  if (syncState === 'synced') {
+    syncDot.className = 'dot ok';
+    syncVal.className = 'ok';
+    syncVal.textContent = `Synced (PID ${sysuiPid})`;
+    syncHint.textContent = 'SystemUI loaded active properties cleanly';
+  } else if (syncState === 'pending_restart' || syncState === 'unsaved_or_prop_mismatch') {
+    syncDot.className = 'dot warn';
+    syncVal.className = 'warn';
+    syncVal.textContent = 'Pending Restart';
+    syncHint.textContent = `SystemUI PID ${sysuiPid} is still using prior boot values`;
+  } else if (syncState !== '-') {
+    syncDot.className = 'dot warn';
+    syncVal.className = 'warn';
+    syncVal.textContent = syncState;
+    syncHint.textContent = `SystemUI PID: ${sysuiPid}`;
+  }
+
+  if (syncState === 'pending_restart' || syncState === 'unsaved_or_prop_mismatch') {
+    alertTxt.textContent = 'Saved blur settings require a quick SystemUI restart (or reboot) to take effect.';
+    alertEl.className = 'alert warn-level show';
+    quickRestartBtn.style.display = 'inline-block';
+  } else if (savedState.enabled === 1 && apkInstalled !== '1') {
+    alertTxt.textContent = 'Bundled LSPosed module APK is not installed yet. Install it, enable in LSPosed (System UI scope), then restart SystemUI.';
+    alertEl.className = 'alert show';
+    quickInstallBtn.style.display = 'inline-block';
+  } else if (savedState.enabled === 1 && lspPresent !== '1') {
+    alertTxt.textContent = 'Zygisk + LSPosed is not detected! HyperOS 4 Bionics live blur stays active until LSPosed hooks com.android.systemui.';
+    alertEl.className = 'alert show';
+  } else if (savedState.enabled === 1 && hookActive !== '1') {
+    alertTxt.textContent = 'LSPosed hook is not active inside SystemUI yet. Enable "Yunluo Snapshot Blur" in LSPosed (System UI scope) and reboot or restart SystemUI.';
+    alertEl.className = 'alert warn-level show';
+    quickLspBtn.style.display = 'inline-block';
+    quickRestartBtn.style.display = 'inline-block';
+  }
+
+  if (pBlur !== '-') {
+    const props = [
+      ['.policy', pPolicy],
+      ['screenshot_blur', pBlur],
+      ['.engine', pEngine],
+      ['.qs_live', pQsLive],
+      ['.scale', pScale],
+      ['.ratio', pRatio],
+      ['.capture_in_bg', pBg]
+    ];
+    renderPropChips(props);
+  }
+
+  const savedMatch = txt.match(/^Saved diagnostics log to:\s*\n([^\n]+)$/m);
+  const badge = document.getElementById('savedBadge');
+  if (savedMatch) {
+    const path = savedMatch[1].trim();
+    const fname = path.split('/').pop() || path;
+    badge.textContent = 'Saved: ' + fname;
+    badge.title = path;
+    badge.classList.add('show');
+  }
+}
+
+function formatActivityLog(baseCmd, rawTxt) {
+  const txt = (rawTxt || '').trim();
+  if (!txt) return 'No output.';
+  const timeStr = new Date().toTimeString().slice(0, 8);
+  const getVal = (re) => {
+    const m = txt.match(re);
+    return m ? m[1].trim() : '';
+  };
+
+  const lines = [];
+  if (baseCmd === 'status') {
+    lines.push(`[${timeStr}] Status checked`);
+  } else if (baseCmd === 'diag') {
+    lines.push(`[${timeStr}] Diagnostics saved`);
+  } else {
+    const msgLines = txt.split('\n').map((s) => s.trim()).filter((line) => (
+      line && !/^(mode|policy|adv_textures|enabled|scale|ratio|capture_in_bg|engine|qs_live|prop_policy|prop_blur|prop_scale|prop_ratio|prop_capture_in_bg|prop_engine|prop_qs_live|lsposed_present|vector_enabled|vector_scoped|apk_installed|apk_version_code|hook_active|hook_mode|hook_policy|hook_adv_textures|hook_screenshot_blur|hook_plugin_loaded|sysui_pid|sync_state|device|hyperos|sf_blur_support|Saved diagnostics):?/i.test(line)
+    ));
+    lines.push(`[${timeStr}] ${msgLines[0] || ('Completed: ' + baseCmd)}`);
+    for (let i = 1; i < msgLines.length; i++) lines.push(msgLines[i]);
+  }
+
+  const mode = getVal(/^mode:\s*(.+)$/m);
+  const policy = getVal(/^policy:\s*(.+)$/m);
+  const advTex = getVal(/^adv_textures:\s*(.+)$/m);
+  const pBlur = getVal(/^prop_blur:\s*(.+)$/m);
+  const engine = getVal(/^engine:\s*(.+)$/m);
+  const qsLive = getVal(/^qs_live:\s*(.+)$/m);
+  const scale = getVal(/^scale:\s*(.+)$/m);
+  const ratio = getVal(/^ratio:\s*(.+)$/m);
+  const bg = getVal(/^capture_in_bg:\s*(.+)$/m);
+  const hookAct = getVal(/^hook_active:\s*(.+)$/m);
+  const hookModeLog = getVal(/^hook_mode:\s*(.+)$/m);
+  const hookPlug = getVal(/^hook_plugin_loaded:\s*(.+)$/m);
+  const pid = getVal(/^sysui_pid:\s*(.+)$/m);
+  const sync = getVal(/^sync_state:\s*(.+)$/m);
+  const savedMatch = txt.match(/^Saved diagnostics log to:\s*\n([^\n]+)$/m);
+
+  if (savedMatch) lines.push(`• Diagnostics File: ${savedMatch[1].trim()}`);
+  if (mode) lines.push(`• Blur Mode:        ${mode} (policy=${policy || '?'}, adv_textures=${advTex || '?'}, prop=${pBlur || '?'})`);
+  if (scale && ratio) lines.push(`• Capture Tuning:   engine=${engine || 'render_effect'} · qs_live=${qsLive || '0'} · scale=${scale} · ratio=${ratio} · bg=${bg === '1' ? 'true' : 'false'}`);
+  if (hookModeLog === 'dormant') lines.push(`• LSPosed Hook:     DORMANT (zero UI/blur hooks installed)`);
+  else if (hookAct) lines.push(`• LSPosed Hook:     ${hookAct === '1' ? 'ACTIVE' : 'INACTIVE'} (pluginHooked=${hookPlug || '?'})`);
+  if (pid) lines.push(`• SystemUI State:   PID ${pid} (${sync || 'unknown'})`);
+
+  return lines.join('\n');
+}
+
+function buildShellCmd(arg) {
+  return `([ -x "${WRAPPER}" ] && /system/bin/sh "${WRAPPER}" ${arg} || /system/bin/sh "${FALLBACK}" ${arg}) </dev/null`;
+}
+
+async function runCmd(arg, opts = {}) {
+  if (busy) return { skipped: true };
+  const myToken = ++activeCmdToken;
+  setBusy(true);
+  const out = document.getElementById('out');
+  const badge = document.getElementById('savedBadge');
+  const baseCmd = String(arg).trim().split(/\s+/)[0];
+  if (baseCmd === 'diag') badge.classList.remove('show');
+
+  const timeoutMs = opts.timeoutMs || (
+    baseCmd === 'status' ? 8000 :
+    baseCmd === 'diag' ? 25000 : 25000
+  );
+  const startMs = Date.now();
+  const timer = setInterval(() => {
+    if (!busy || activeCmdToken !== myToken) return;
+    const sec = Math.floor((Date.now() - startMs) / 1000);
+    if (sec >= 1) out.textContent = `Running: ${arg}... (${sec}s)`;
+  }, 1000);
+
+  let res = { code: -1, stdout: '', stderr: 'Unknown error' };
+  try {
+    out.textContent = `Running: ${arg}...`;
+    res = await runShell(buildShellCmd(arg), timeoutMs);
+    if (activeCmdToken !== myToken) return res;
+    const combined = [res.stdout, res.stderr].filter(Boolean).join('\n').trim();
+    if (/^mode:/m.test(combined)) {
+      parseStatus(combined);
+    }
+    out.textContent = formatActivityLog(baseCmd, combined) || `Exited (${res.code})`;
+  } finally {
+    clearInterval(timer);
+    if (activeCmdToken === myToken) setBusy(false);
+  }
+  return res;
+}
+
+function applyTuning(restartNow) {
+  const flag = restartNow ? 'apply' : '--no-restart';
+  const args = `set engine=${draftState.engine} qs_live=${draftState.qsLive} scale=${draftState.scale} ratio=${draftState.ratio} bg=${draftState.bg} ${flag}`;
+  return runCmd(args);
+}
+
+async function bootStatus(attempt = 1) {
+  await waitForBridge(2000);
+  const res = await runCmd('status', { timeoutMs: 6000 });
+  if (res && res.skipped) return;
+  const txt = [res && res.stdout, res && res.stderr].filter(Boolean).join('\n');
+  const ok = res && !res.timedOut && Number(res.code) === 0 && /^mode:/m.test(txt);
+  if (!ok && attempt < 3) {
+    setTimeout(() => bootStatus(attempt + 1), 350 * attempt);
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !busy && savedState.enabled === null) {
+    bootStatus(1);
+  }
+});
+
+renderControls();
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => setTimeout(() => bootStatus(1), 60), { once: true });
+} else {
+  setTimeout(() => bootStatus(1), 60);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+id=yunluo_hyperos4_snapshot_blur
+name=HyperOS 4 QS Snapshot Blur (Redmi Pad yunluo)
+version=v2.0.3
+versionCode=203
+author=ayankarmakar913
+description=Forces true static/snapshot blur instead of live GPU blur in HyperOS 4 Control Center & Notification Shade on Redmi Pad (yunluo, Android 17). Combines native ShadeBlurController props + bundled LSPosed hook (no metamodule needed; requires Zygisk + LSPosed) with WebUI toggle.
+updateJson=https://raw.githubusercontent.com/ayankarmakar913/yunluo-hyperos4-snapshot-blur/main/update.json
