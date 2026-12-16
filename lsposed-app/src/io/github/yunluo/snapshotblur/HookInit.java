@@ -49,6 +49,10 @@ public final class HookInit implements IXposedHookLoadPackage {
     private static final String PROP_Y_BG = "debug.yunluo.snapshot_blur.capture_in_bg";
     private static final String PROP_Y_ENGINE = "debug.yunluo.snapshot_blur.engine";
     private static final String PROP_Y_QS_LIVE = "debug.yunluo.snapshot_blur.qs_live";
+    private static final String PROP_Y_DIM = "debug.yunluo.snapshot_blur.dim";
+    private static final String PROP_Y_SAT = "debug.yunluo.snapshot_blur.sat";
+    private static final String PROP_Y_BRIGHT = "debug.yunluo.snapshot_blur.bright";
+    private static final String PROP_Y_CONTRAST = "debug.yunluo.snapshot_blur.contrast";
 
     private static final String CLS_SHADE_BLUR = "com.miui.systemui.shade.blur.ShadeBlurController";
     private static final String CLS_SHADE_BLUR_MI_OPEN_LAMBDA = CLS_SHADE_BLUR + "$miBlurOpen$1";
@@ -660,14 +664,49 @@ public final class HookInit implements IXposedHookLoadPackage {
                     Class<?> helperCls = XposedHelpers.findClassIfExists(CLS_SCREENSHOT_HELPER, cl);
                     if (helperCls != null) {
                         int ratio = XposedHelpers.getStaticIntField(helperCls, "DEBUG_SCREENSHOT_BLUR_RATIO");
-                        RenderEffect dimEffect = RenderEffect.createColorFilterEffect(
-                                new BlendModeColorFilter(RENDER_EFFECT_TINT, BlendMode.SRC_ATOP));
-                        if (ratio <= 0) {
-                            param.setResult(dimEffect);
-                        } else if (useRenderEffectEngine()) {
-                            RenderEffect blurEffect = RenderEffect.createBlurEffect(
+                        int dim = Math.max(0, Math.min(80, SystemProperties.getInt(PROP_Y_DIM, 30)));
+                        int sat = Math.max(50, Math.min(200, SystemProperties.getInt(PROP_Y_SAT, 100)));
+                        int bright = Math.max(50, Math.min(150, SystemProperties.getInt(PROP_Y_BRIGHT, 100)));
+                        int contrast = Math.max(50, Math.min(150, SystemProperties.getInt(PROP_Y_CONTRAST, 100)));
+
+                        RenderEffect effect = null;
+                        if (ratio > 0 && useRenderEffectEngine()) {
+                            effect = RenderEffect.createBlurEffect(
                                     (float) ratio, (float) ratio, Shader.TileMode.CLAMP);
-                            param.setResult(RenderEffect.createChainEffect(dimEffect, blurEffect));
+                        }
+                        if (sat != 100 || bright != 100 || contrast != 100) {
+                            android.graphics.ColorMatrix cm = new android.graphics.ColorMatrix();
+                            if (sat != 100) {
+                                cm.setSaturation(sat / 100f);
+                            }
+                            if (bright != 100 || contrast != 100) {
+                                float c = contrast / 100f;
+                                float b = (bright - 100) / 100f * 255f;
+                                float t = 128f * (1f - c) + b;
+                                cm.postConcat(new android.graphics.ColorMatrix(new float[] {
+                                    c, 0, 0, 0, t,
+                                    0, c, 0, 0, t,
+                                    0, 0, c, 0, t,
+                                    0, 0, 0, 1, 0
+                                }));
+                            }
+                            RenderEffect colorEffect = RenderEffect.createColorFilterEffect(
+                                    new android.graphics.ColorMatrixColorFilter(cm));
+                            effect = (effect != null)
+                                    ? RenderEffect.createChainEffect(colorEffect, effect)
+                                    : colorEffect;
+                        }
+                        if (dim > 0) {
+                            int alpha = Math.max(0, Math.min(255, Math.round(dim * 255f / 100f)));
+                            int tint = (alpha << 24);
+                            RenderEffect dimEffect = RenderEffect.createColorFilterEffect(
+                                    new BlendModeColorFilter(tint, BlendMode.SRC_ATOP));
+                            effect = (effect != null)
+                                    ? RenderEffect.createChainEffect(dimEffect, effect)
+                                    : dimEffect;
+                        }
+                        if (effect != null) {
+                            param.setResult(effect);
                         }
                     }
                 } catch (Throwable t) {

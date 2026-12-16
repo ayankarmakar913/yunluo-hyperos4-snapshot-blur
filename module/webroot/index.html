@@ -317,6 +317,58 @@
       </div>
     </div>
 
+    <div class="ctrl-group">
+      <div class="ctrl-top">
+        <span class="ctrl-label">Dim Opacity</span>
+        <span id="dimVal" class="ctrl-val">30%</span>
+      </div>
+      <input id="dimSlider" type="range" min="0" max="80" step="5" value="30" oninput="onDimInput(this.value)">
+      <div class="seg three" id="dimPresets">
+        <button type="button" data-dim="0" onclick="onDimInput(0)">None (0%)</button>
+        <button type="button" data-dim="30" onclick="onDimInput(30)">Default (30%)</button>
+        <button type="button" data-dim="50" onclick="onDimInput(50)">Dark (50%)</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-top">
+        <span class="ctrl-label">Saturation</span>
+        <span id="satVal" class="ctrl-val">100%</span>
+      </div>
+      <input id="satSlider" type="range" min="50" max="200" step="5" value="100" oninput="onSatInput(this.value)">
+      <div class="seg three" id="satPresets">
+        <button type="button" data-sat="75" onclick="onSatInput(75)">Muted (75%)</button>
+        <button type="button" data-sat="100" onclick="onSatInput(100)">Stock (100%)</button>
+        <button type="button" data-sat="130" onclick="onSatInput(130)">Vivid (130%)</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-top">
+        <span class="ctrl-label">Brightness</span>
+        <span id="brightVal" class="ctrl-val">100%</span>
+      </div>
+      <input id="brightSlider" type="range" min="50" max="150" step="5" value="100" oninput="onBrightInput(this.value)">
+      <div class="seg three" id="brightPresets">
+        <button type="button" data-bright="85" onclick="onBrightInput(85)">Dim (85%)</button>
+        <button type="button" data-bright="100" onclick="onBrightInput(100)">Stock (100%)</button>
+        <button type="button" data-bright="115" onclick="onBrightInput(115)">Bright (115%)</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-top">
+        <span class="ctrl-label">Contrast</span>
+        <span id="contrastVal" class="ctrl-val">100%</span>
+      </div>
+      <input id="contrastSlider" type="range" min="50" max="150" step="5" value="100" oninput="onContrastInput(this.value)">
+      <div class="seg three" id="contrastPresets">
+        <button type="button" data-contrast="85" onclick="onContrastInput(85)">Soft (85%)</button>
+        <button type="button" data-contrast="100" onclick="onContrastInput(100)">Stock (100%)</button>
+        <button type="button" data-contrast="120" onclick="onContrastInput(120)">Punchy (120%)</button>
+      </div>
+    </div>
+
     <div class="tune-actions">
       <button id="applyTuneBtn" class="live-btn" onclick="applyTuning(true)">Save &amp; Apply (Restarts SystemUI)</button>
       <button id="resetTuneBtn" class="third" onclick="runCmd('reset')">Reset Defaults</button>
@@ -340,8 +392,8 @@ const FALLBACK = '/data/adb/modules/yunluo_hyperos4_snapshot_blur/action.sh';
 
 let busy = false;
 let activeCmdToken = 0;
-let savedState = { policy: 'auto', advTex: null, enabled: null, scale: 1, ratio: 60, bg: 0, engine: 'render_effect', qsLive: 0 };
-let draftState = { scale: 1, ratio: 60, bg: 0, engine: 'render_effect', qsLive: 0 };
+let savedState = { policy: 'auto', advTex: null, enabled: null, scale: 1, ratio: 60, bg: 0, engine: 'render_effect', qsLive: 0, dim: 30, sat: 100, bright: 100, contrast: 100 };
+let draftState = { scale: 1, ratio: 60, bg: 0, engine: 'render_effect', qsLive: 0, dim: 30, sat: 100, bright: 100, contrast: 100 };
 let draftInitialized = false;
 
 function getBridge() {
@@ -449,7 +501,11 @@ function updateDirtyBadge() {
     draftState.ratio !== savedState.ratio ||
     draftState.bg !== savedState.bg ||
     draftState.engine !== savedState.engine ||
-    draftState.qsLive !== savedState.qsLive
+    draftState.qsLive !== savedState.qsLive ||
+    draftState.dim !== savedState.dim ||
+    draftState.sat !== savedState.sat ||
+    draftState.bright !== savedState.bright ||
+    draftState.contrast !== savedState.contrast
   );
   document.getElementById('dirtyBadge').classList.toggle('show', dirty);
 }
@@ -488,6 +544,30 @@ function renderControls() {
     btn.classList.toggle('selected', Number(btn.dataset.bg) === draftState.bg);
   }
   document.getElementById('bgVal').textContent = draftState.bg === 1 ? 'Bg Thread (true)' : 'Stock (false)';
+
+  document.getElementById('dimSlider').value = String(draftState.dim);
+  document.getElementById('dimVal').textContent = `${draftState.dim}%`;
+  for (const btn of document.querySelectorAll('#dimPresets button')) {
+    btn.classList.toggle('selected', Number(btn.dataset.dim) === draftState.dim);
+  }
+
+  document.getElementById('satSlider').value = String(draftState.sat);
+  document.getElementById('satVal').textContent = `${draftState.sat}%`;
+  for (const btn of document.querySelectorAll('#satPresets button')) {
+    btn.classList.toggle('selected', Number(btn.dataset.sat) === draftState.sat);
+  }
+
+  document.getElementById('brightSlider').value = String(draftState.bright);
+  document.getElementById('brightVal').textContent = `${draftState.bright}%`;
+  for (const btn of document.querySelectorAll('#brightPresets button')) {
+    btn.classList.toggle('selected', Number(btn.dataset.bright) === draftState.bright);
+  }
+
+  document.getElementById('contrastSlider').value = String(draftState.contrast);
+  document.getElementById('contrastVal').textContent = `${draftState.contrast}%`;
+  for (const btn of document.querySelectorAll('#contrastPresets button')) {
+    btn.classList.toggle('selected', Number(btn.dataset.contrast) === draftState.contrast);
+  }
   updateDirtyBadge();
 }
 
@@ -517,6 +597,30 @@ function onRatioInput(val) {
 
 function selectBg(val) {
   draftState.bg = Number(val) ? 1 : 0;
+  draftInitialized = true;
+  renderControls();
+}
+
+function onDimInput(val) {
+  draftState.dim = Math.max(0, Math.min(80, Number(val) || 0));
+  draftInitialized = true;
+  renderControls();
+}
+
+function onSatInput(val) {
+  draftState.sat = Math.max(50, Math.min(200, Number(val) || 100));
+  draftInitialized = true;
+  renderControls();
+}
+
+function onBrightInput(val) {
+  draftState.bright = Math.max(50, Math.min(150, Number(val) || 100));
+  draftInitialized = true;
+  renderControls();
+}
+
+function onContrastInput(val) {
+  draftState.contrast = Math.max(50, Math.min(150, Number(val) || 100));
   draftInitialized = true;
   renderControls();
 }
@@ -591,6 +695,14 @@ function parseStatus(txt) {
   if (/^(0|1)$/.test(bgRaw)) savedState.bg = Number(bgRaw);
   if (engineRaw === 'sf' || engineRaw === 'render_effect') savedState.engine = engineRaw;
   if (/^(0|1)$/.test(qsLiveRaw)) savedState.qsLive = Number(qsLiveRaw);
+  const dimRaw = getVal(/^dim:\s*(.+)$/m);
+  const satRaw = getVal(/^sat:\s*(.+)$/m);
+  const brightRaw = getVal(/^bright:\s*(.+)$/m);
+  const contrastRaw = getVal(/^contrast:\s*(.+)$/m);
+  if (/^\d+$/.test(dimRaw)) savedState.dim = Number(dimRaw);
+  if (/^\d+$/.test(satRaw)) savedState.sat = Number(satRaw);
+  if (/^\d+$/.test(brightRaw)) savedState.bright = Number(brightRaw);
+  if (/^\d+$/.test(contrastRaw)) savedState.contrast = Number(contrastRaw);
 
   for (const btn of document.querySelectorAll('#policySeg button')) {
     btn.classList.toggle('selected', btn.dataset.policy === savedState.policy);
@@ -602,7 +714,11 @@ function parseStatus(txt) {
       ratio: savedState.ratio,
       bg: savedState.bg,
       engine: savedState.engine,
-      qsLive: savedState.qsLive
+      qsLive: savedState.qsLive,
+      dim: savedState.dim,
+      sat: savedState.sat,
+      bright: savedState.bright,
+      contrast: savedState.contrast
     };
     draftInitialized = true;
     renderControls();
@@ -860,7 +976,7 @@ async function runCmd(arg, opts = {}) {
 
 function applyTuning(restartNow) {
   const flag = restartNow ? 'apply' : '--no-restart';
-  const args = `set engine=${draftState.engine} qs_live=${draftState.qsLive} scale=${draftState.scale} ratio=${draftState.ratio} bg=${draftState.bg} ${flag}`;
+  const args = `set engine=${draftState.engine} qs_live=${draftState.qsLive} scale=${draftState.scale} ratio=${draftState.ratio} bg=${draftState.bg} dim=${draftState.dim} sat=${draftState.sat} bright=${draftState.bright} contrast=${draftState.contrast} ${flag}`;
   return runCmd(args);
 }
 

@@ -171,6 +171,10 @@ _cmd_set() {
             bg=*) CAPTURE_IN_BG=${_arg#bg=} ;;
             engine=*) BLUR_ENGINE=${_arg#engine=} ;;
             qs_live=*) QS_LIVE=${_arg#qs_live=} ;;
+            dim=*) BLUR_DIM=${_arg#dim=} ;;
+            sat=*) BLUR_SAT=${_arg#sat=} ;;
+            bright=*) BLUR_BRIGHT=${_arg#bright=} ;;
+            contrast=*) BLUR_CONTRAST=${_arg#contrast=} ;;
             --no-restart|save|no-restart) _do_restart=0 ;;
             --restart|apply|restart) _do_restart=1 ;;
             *)
@@ -241,6 +245,10 @@ case "$ACTION" in
         CAPTURE_IN_BG=$DEFAULT_CAPTURE_IN_BG
         BLUR_ENGINE=$DEFAULT_BLUR_ENGINE
         QS_LIVE=$DEFAULT_QS_LIVE
+        BLUR_DIM=$DEFAULT_BLUR_DIM
+        BLUR_SAT=$DEFAULT_BLUR_SAT
+        BLUR_BRIGHT=$DEFAULT_BLUR_BRIGHT
+        BLUR_CONTRAST=$DEFAULT_BLUR_CONTRAST
         save_config || { echo "Failed to reset config."; exit 1; }
         apply_props || { echo "Failed to apply properties."; exit 1; }
         restart_systemui || true

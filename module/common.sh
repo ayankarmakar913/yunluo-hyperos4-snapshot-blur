@@ -36,6 +36,10 @@ PROP_Y_RATIO="debug.yunluo.snapshot_blur.ratio"
 PROP_Y_BG="debug.yunluo.snapshot_blur.capture_in_bg"
 PROP_Y_ENGINE="debug.yunluo.snapshot_blur.engine"
 PROP_Y_QS_LIVE="debug.yunluo.snapshot_blur.qs_live"
+PROP_Y_DIM="debug.yunluo.snapshot_blur.dim"
+PROP_Y_SAT="debug.yunluo.snapshot_blur.sat"
+PROP_Y_BRIGHT="debug.yunluo.snapshot_blur.bright"
+PROP_Y_CONTRAST="debug.yunluo.snapshot_blur.contrast"
 
 DEFAULT_SNAPSHOT_BLUR="auto"
 DEFAULT_BLUR_SCALE=1
@@ -43,6 +47,10 @@ DEFAULT_BLUR_RATIO=60
 DEFAULT_CAPTURE_IN_BG=0
 DEFAULT_BLUR_ENGINE="render_effect"
 DEFAULT_QS_LIVE=0
+DEFAULT_BLUR_DIM=30
+DEFAULT_BLUR_SAT=100
+DEFAULT_BLUR_BRIGHT=100
+DEFAULT_BLUR_CONTRAST=100
 
 PATH="/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk:/debug_ramdisk:/system/bin:$PATH"
 
@@ -128,6 +136,19 @@ sanitize_config() {
         1|true|on) QS_LIVE=1 ;;
         *) QS_LIVE=0 ;;
     esac
+
+    if ! _is_uint "${BLUR_DIM:-}" || [ "$BLUR_DIM" -lt 0 ] || [ "$BLUR_DIM" -gt 80 ]; then
+        BLUR_DIM=$DEFAULT_BLUR_DIM
+    fi
+    if ! _is_uint "${BLUR_SAT:-}" || [ "$BLUR_SAT" -lt 50 ] || [ "$BLUR_SAT" -gt 200 ]; then
+        BLUR_SAT=$DEFAULT_BLUR_SAT
+    fi
+    if ! _is_uint "${BLUR_BRIGHT:-}" || [ "$BLUR_BRIGHT" -lt 50 ] || [ "$BLUR_BRIGHT" -gt 150 ]; then
+        BLUR_BRIGHT=$DEFAULT_BLUR_BRIGHT
+    fi
+    if ! _is_uint "${BLUR_CONTRAST:-}" || [ "$BLUR_CONTRAST" -lt 50 ] || [ "$BLUR_CONTRAST" -gt 150 ]; then
+        BLUR_CONTRAST=$DEFAULT_BLUR_CONTRAST
+    fi
 }
 
 load_config() {
@@ -137,6 +158,10 @@ load_config() {
     CAPTURE_IN_BG=$DEFAULT_CAPTURE_IN_BG
     BLUR_ENGINE=$DEFAULT_BLUR_ENGINE
     QS_LIVE=$DEFAULT_QS_LIVE
+    BLUR_DIM=$DEFAULT_BLUR_DIM
+    BLUR_SAT=$DEFAULT_BLUR_SAT
+    BLUR_BRIGHT=$DEFAULT_BLUR_BRIGHT
+    BLUR_CONTRAST=$DEFAULT_BLUR_CONTRAST
 
     if [ -f "$CONFIG_FILE" ]; then
         while IFS='=' read -r _k _v; do
@@ -148,6 +173,10 @@ load_config() {
                 CAPTURE_IN_BG) CAPTURE_IN_BG=$_v ;;
                 BLUR_ENGINE) BLUR_ENGINE=$_v ;;
                 QS_LIVE) QS_LIVE=$_v ;;
+                BLUR_DIM) BLUR_DIM=$_v ;;
+                BLUR_SAT) BLUR_SAT=$_v ;;
+                BLUR_BRIGHT) BLUR_BRIGHT=$_v ;;
+                BLUR_CONTRAST) BLUR_CONTRAST=$_v ;;
             esac
         done < "$CONFIG_FILE"
     fi
@@ -165,6 +194,10 @@ BLUR_RATIO=$BLUR_RATIO
 CAPTURE_IN_BG=$CAPTURE_IN_BG
 BLUR_ENGINE=$BLUR_ENGINE
 QS_LIVE=$QS_LIVE
+BLUR_DIM=$BLUR_DIM
+BLUR_SAT=$BLUR_SAT
+BLUR_BRIGHT=$BLUR_BRIGHT
+BLUR_CONTRAST=$BLUR_CONTRAST
 EOF
     chmod 0644 "${CONFIG_FILE}.tmp" 2>/dev/null || true
     mv -f "${CONFIG_FILE}.tmp" "$CONFIG_FILE"
@@ -178,6 +211,10 @@ ensure_default_config() {
         CAPTURE_IN_BG=$DEFAULT_CAPTURE_IN_BG
         BLUR_ENGINE=$DEFAULT_BLUR_ENGINE
         QS_LIVE=$DEFAULT_QS_LIVE
+        BLUR_DIM=$DEFAULT_BLUR_DIM
+        BLUR_SAT=$DEFAULT_BLUR_SAT
+        BLUR_BRIGHT=$DEFAULT_BLUR_BRIGHT
+        BLUR_CONTRAST=$DEFAULT_BLUR_CONTRAST
         save_config
     fi
 }
@@ -300,6 +337,26 @@ _sync_yunluo_pref_props() {
         delete_prop "$PROP_Y_QS_LIVE"
     else
         set_prop "$PROP_Y_QS_LIVE" "$QS_LIVE"
+    fi
+    if [ "$BLUR_DIM" = "$DEFAULT_BLUR_DIM" ]; then
+        delete_prop "$PROP_Y_DIM"
+    else
+        set_prop "$PROP_Y_DIM" "$BLUR_DIM"
+    fi
+    if [ "$BLUR_SAT" = "$DEFAULT_BLUR_SAT" ]; then
+        delete_prop "$PROP_Y_SAT"
+    else
+        set_prop "$PROP_Y_SAT" "$BLUR_SAT"
+    fi
+    if [ "$BLUR_BRIGHT" = "$DEFAULT_BLUR_BRIGHT" ]; then
+        delete_prop "$PROP_Y_BRIGHT"
+    else
+        set_prop "$PROP_Y_BRIGHT" "$BLUR_BRIGHT"
+    fi
+    if [ "$BLUR_CONTRAST" = "$DEFAULT_BLUR_CONTRAST" ]; then
+        delete_prop "$PROP_Y_CONTRAST"
+    else
+        set_prop "$PROP_Y_CONTRAST" "$BLUR_CONTRAST"
     fi
 }
 
@@ -685,6 +742,10 @@ show_status() {
     echo "capture_in_bg: $CAPTURE_IN_BG"
     echo "engine: $BLUR_ENGINE"
     echo "qs_live: $QS_LIVE"
+    echo "dim: $BLUR_DIM"
+    echo "sat: $BLUR_SAT"
+    echo "bright: $BLUR_BRIGHT"
+    echo "contrast: $BLUR_CONTRAST"
     echo "prop_policy: ${_p_pol:-unset}"
     echo "prop_blur: ${_p_blur:-unset}"
     echo "prop_scale: ${_p_scale:-unset}"
