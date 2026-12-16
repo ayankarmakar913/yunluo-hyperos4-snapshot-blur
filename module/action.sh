@@ -293,11 +293,10 @@ case "$ACTION" in
         echo "      contrast=50..150                    RenderEffect contrast % (default: 100)"
         echo "  apply                                   Re-apply current config props and restart SystemUI"
         echo "  reset                                   Reset all options to recommended defaults and restart SystemUI"
-        echo "  install-apk | open-lsposed              Install/repair bundled hook APK or open LSPosed Manager"
         echo "  diag [lines]                            Save full diagnostic log to /sdcard/Download (default: 3000 logcat lines)"
         ;;
     *)
-        echo "Usage: ${0##*/} [toggle|auto [--no-restart]|on [--no-restart]|off [--no-restart]|set mode=auto|on|off engine=render_effect|sf qs_live=0|1 scale=1..8 ratio=0..300 bg=0|1 dim=0..80 sat=50..200 bright=50..150 contrast=50..150 [--no-restart]|apply|reset|install-apk|open-lsposed|status|diag [lines]|help]"
+        echo "Usage: ${0##*/} [toggle|auto [--no-restart]|on [--no-restart]|off [--no-restart]|set mode=auto|on|off engine=render_effect|sf qs_live=0|1 scale=1..8 ratio=0..300 bg=0|1 dim=0..80 sat=50..200 bright=50..150 contrast=50..150 [--no-restart]|apply|reset|status|diag [lines]|help]"
         exit 1
         ;;
 esac

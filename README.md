@@ -69,8 +69,6 @@ When you flip **Advanced textures** in Display Settings while `auto` is active, 
   su -c '/data/adb/yunluo-snapshot-blur off'
   su -c '/data/adb/yunluo-snapshot-blur toggle'
   su -c '/data/adb/yunluo-snapshot-blur set mode=auto engine=render_effect qs_live=0 scale=1 ratio=60 bg=0 dim=30 sat=100 bright=100 contrast=100'
-  su -c '/data/adb/yunluo-snapshot-blur install-apk'
-  su -c '/data/adb/yunluo-snapshot-blur open-lsposed'
   su -c '/data/adb/yunluo-snapshot-blur diag'
   su -c '/data/adb/yunluo-snapshot-blur reset'
   su -c '/data/adb/yunluo-snapshot-blur help'
